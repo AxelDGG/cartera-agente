@@ -53,6 +53,8 @@ export function useRealtimeCall({ turns, working, ask, onUnavailable }: Realtime
   /** La explicación de lo que ya estaba en pantalla, pendiente para después del saludo. */
   const introRef = useRef<string | null>(null);
   const pendingRef = useRef<{ turnsBefore: number; sawWorking: boolean } | null>(null);
+  /** El agente ya habló en esta llamada: un corte después de esto es una llamada que terminó. */
+  const heardAgentRef = useRef(false);
 
   const turnsRef = useRef(turns);
   const askRef = useRef(ask);
@@ -114,6 +116,7 @@ export function useRealtimeCall({ turns, working, ask, onUnavailable }: Realtime
     const session = ++sessionRef.current;
     questionsRef.current = 0;
     farewellRef.current = false;
+    heardAgentRef.current = false;
     setError(null);
     setCaption(null);
     setSeconds(0);
@@ -144,16 +147,20 @@ export function useRealtimeCall({ turns, working, ask, onUnavailable }: Realtime
         onConnect: () => {
           if (sessionRef.current === session) setConnection('connected');
         },
-        onDisconnect: () => {
+        onDisconnect: (details) => {
           if (sessionRef.current !== session) return;
           conversationRef.current = null;
           reset();
+          // El proveedor cortó antes de que el agente dijera nada (sin créditos, agente no
+          // disponible): no es una llamada que terminó, es una que no pudo empezar.
+          if (details.reason !== 'user' && !heardAgentRef.current) unavailableRef.current();
         },
         onError: () => {
           if (sessionRef.current === session) setError('Se cortó la llamada. Intenta de nuevo.');
         },
         onModeChange: ({ mode: next }) => {
           if (sessionRef.current !== session) return;
+          if (next === 'speaking') heardAgentRef.current = true;
           setMode(next);
           if (next !== 'listening') return;
           // Terminó de hablar: tras despedirse se cuelga; tras saludar, explica la pantalla.
@@ -170,7 +177,10 @@ export function useRealtimeCall({ turns, working, ask, onUnavailable }: Realtime
         onMessage: ({ source, message }) => {
           if (sessionRef.current !== session) return;
           if (source === 'user') onUserMessage(message);
-          else setCaption({ who: 'agent', text: message });
+          else {
+            heardAgentRef.current = true;
+            setCaption({ who: 'agent', text: message });
+          }
         },
       });
       if (sessionRef.current !== session) {

@@ -40,10 +40,11 @@ export interface AppDeps {
 }
 
 /**
- * Ruta que el agente de voz usa como su modelo. Se acepta la URL base o la completa de Chat
- * Completions: hay clientes que le agregan `/chat/completions` a lo que se configura y otros no.
+ * Ruta que el agente de voz usa como su modelo. Se acepta cualquier ruta debajo de esta base: el
+ * proveedor le agrega su propio sufijo de Chat Completions a la URL configurada, y lo que importa
+ * es el secreto, no la forma exacta de la ruta.
  */
-const VOICE_LLM_PATH = /^\/api\/v1\/voice\/llm(?:\/v1)?(?:\/chat\/completions)?\/?$/;
+const VOICE_LLM_PATH = /^\/api\/v1\/voice\/llm(?:\/.*)?$/;
 
 const SERVICE_NAME = 'cartera-api';
 const SERVICE_VERSION = '0.1.0';

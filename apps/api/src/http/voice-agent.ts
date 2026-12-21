@@ -153,6 +153,7 @@ export function createVoiceCompletions(deps: VoiceAgentDeps): RequestHandler {
         event: 'voice_llm_unauthorized',
         request_id: contextOf(res).request_id,
         has_authorization: Boolean(req.get('authorization')),
+        path: req.path,
       });
       throw new HttpError(401, 'unauthorized', 'Credencial inválida.');
     }
@@ -189,6 +190,7 @@ export function createVoiceCompletions(deps: VoiceAgentDeps): RequestHandler {
       event: 'voice_llm',
       request_id: ctx.request_id,
       kind,
+      path: req.path,
       messages: body.data.messages.length,
       chars: sentences.reduce((sum, sentence) => sum + sentence.length, 0),
       duration_ms: Date.now() - startedAt,

@@ -111,8 +111,13 @@ describe('este servidor como modelo del agente de voz', () => {
     expect(spokenFrom((await ask('Gracias, eso es todo.')).text).text).toBe(VOICE_PHRASES.farewell);
   });
 
-  it('acepta la URL base o la completa de Chat Completions', async () => {
-    for (const path of ['/api/v1/voice/llm', '/api/v1/voice/llm/v1', LLM]) {
+  it('acepta la ruta con o sin el sufijo que agregue el proveedor', async () => {
+    for (const path of [
+      '/api/v1/voice/llm',
+      '/api/v1/voice/llm/v1',
+      LLM,
+      `${LLM}/chat/completions`,
+    ]) {
       const response = await request(buildApp(ENV))
         .post(path)
         .set('authorization', `Bearer ${SECRET}`)
