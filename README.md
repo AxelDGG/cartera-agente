@@ -128,8 +128,12 @@ que sabe hacia dónde redondeó) y el subtítulo lleva la cifra exacta de la pan
 dos orígenes para ese mismo texto. Con `TTS_PROVIDER=elevenlabs` el servidor manda cada frase ya
 redactada a ElevenLabs y devuelve el audio dentro de la respuesta; sin proveedor, o si este falla,
 habla el navegador. No existe una ruta que sintetice texto libre: las frases fijas de la llamada
-viven en el contrato y el cliente pide solo cuál (`POST /api/v1/voice/phrases`). Un agente de
-llamadas que use este servidor como su modelo entraría como otro adaptador del mismo puerto.
+viven en el contrato y el cliente pide solo cuál (`POST /api/v1/voice/phrases`). La llamada en tiempo
+real usa ElevenLabs Agents: el proveedor pone los oídos, la voz y los turnos (se le interrumpe
+hablando), y este servidor es su modelo (`/api/v1/voice/llm`, con el formato de Chat Completions y
+un secreto compartido). A lo que la persona dice solo acusa recibo; la respuesta se arma en
+pantalla y luego el cliente le pide explicarla, mandando de dónde salió cada bloque. Sin agente
+configurado, o si el proveedor no responde, la llamada es por turnos con el navegador.
 
 **Guardar el dato, no la imagen.** Una gráfica guardada es su bloque ya hidratado, con la consulta
 que lo produjo y el día de sus datos. Lo leído del navegador se valida con el mismo esquema del
@@ -207,6 +211,10 @@ sam deploy --template-file infra/template.yaml --stack-name cartera-api --resolv
 La voz de proveedor es opcional. Para encenderla se guarda su llave en otro parámetro
 (`/cartera/elevenlabs-api-key`) y se agregan al despliegue `TtsProvider=elevenlabs` y
 `ElevenLabsVoiceId=<voz>`. Sin eso, el API manda texto y habla el navegador.
+
+La llamada en tiempo real pide además un secreto en `/cartera/voice-agent-secret` y un agente,
+que crea `node --env-file=apps/api/.env scripts/voice-agent.mjs https://<url-del-api>`; su id va
+en `ElevenLabsAgentId`.
 
 Elegí Lambda y no un contenedor siempre encendido porque el tráfico de una demo es esporádico:
 escala a cero y no hay balanceador que mantener. Siguiente paso natural: desplegar desde GitHub

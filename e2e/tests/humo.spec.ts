@@ -422,3 +422,38 @@ test('la llamada saluda, escucha la pregunta, arma la respuesta y la explica', a
       .getByRole('button', { name: '¿Quién me debe más?' }),
   ).toHaveCount(0); // es también una sugerencia: no se repite en el historial
 });
+
+test('si la llamada en tiempo real no está disponible, cae a la llamada por turnos', async ({
+  page,
+}) => {
+  await fakeSpeechRecognition(page, []);
+  await fakeSpeechSynthesis(page);
+  // El API de pruebas no tiene agente de voz: aquí dice que sí, pero el proveedor no responde.
+  await page.route('**/api/v1/health', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), call_mode: 'realtime' } });
+  });
+  let asked = false;
+  await page.route('**/api/v1/voice/sessions', async (route) => {
+    asked = true;
+    await route.fulfill({
+      status: 503,
+      json: {
+        error: 'La llamada en tiempo real no está disponible.',
+        errorCode: 'voice-unavailable',
+      },
+    });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Llamar al agente' }).click();
+
+  const call = page.getByRole('region', { name: 'Llamada con el agente' });
+  await expect(call.getByText(/Hola, soy el agente de tu cartera/)).toBeVisible();
+  expect(asked).toBe(true);
+  // Es la llamada por turnos: tiene sus botones de turno.
+  await expect(call.getByText('Te escucho')).toBeVisible({ timeout: 15_000 });
+  await expect(call.getByRole('button', { name: 'Listo, ya pregunté' })).toBeVisible();
+  await call.getByRole('button', { name: 'Colgar' }).click();
+  await expect(call).toBeHidden();
+});

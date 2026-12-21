@@ -2,6 +2,7 @@ import {
   NARRATION_LIMITS,
   NarrationSchema,
   VoicePhraseSchema,
+  VoiceSessionSchema,
   type CreateNarrationBody,
   type Surface,
   type VoicePhraseId,
@@ -28,6 +29,8 @@ export const narrationApi = {
       body: JSON.stringify(body),
       ...(signal ? { signal } : {}),
     }),
+  /** Credencial de corta vida para abrir una llamada en tiempo real con el agente de voz. */
+  session: () => request('/voice/sessions', VoiceSessionSchema, { method: 'POST' }),
   /** Una frase fija de la llamada, dicha por la voz de proveedor. Viaja solo cuál frase es. */
   phrase: (phrase: VoicePhraseId, signal?: AbortSignal) =>
     request('/voice/phrases', VoicePhraseSchema, {

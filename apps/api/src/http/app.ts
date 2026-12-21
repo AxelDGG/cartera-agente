@@ -23,6 +23,7 @@ import { buildReminderDraft } from '../domain/reminder.js';
 import { pipeTurn } from './chat-stream.js';
 import { HttpError, badParams, toHttpError } from './errors.js';
 import { contextOf, originGuard, requestContext, withBody, withQuery } from './middleware.js';
+import { createVoiceCompletions, createVoiceSession, realtimeCallEnabled } from './voice-agent.js';
 
 export interface AppDeps {
   readonly env: Env;
@@ -34,7 +35,15 @@ export interface AppDeps {
   readonly speakPhrase: SpeakPhrase;
   /** Una línea JSON por evento. Se inyecta para silenciarlo o inspeccionarlo en pruebas. */
   readonly log?: (entry: Record<string, unknown>) => void;
+  /** Salida a la red hacia el proveedor de voz. Se inyecta en pruebas. */
+  readonly fetch?: typeof globalThis.fetch;
 }
+
+/**
+ * Ruta que el agente de voz usa como su modelo. Se acepta la URL base o la completa de Chat
+ * Completions: hay clientes que le agregan `/chat/completions` a lo que se configura y otros no.
+ */
+const VOICE_LLM_PATH = /^\/api\/v1\/voice\/llm(?:\/v1)?(?:\/chat\/completions)?\/?$/;
 
 const SERVICE_NAME = 'cartera-api';
 const SERVICE_VERSION = '0.1.0';
@@ -58,6 +67,16 @@ export function createApp(deps: AppDeps): Express {
   app.use(helmet());
   app.use(requestContext(deps.clock));
   app.use(originGuard(env.ALLOWED_ORIGINS));
+  const voiceAgent = {
+    env,
+    narrate: deps.narrate,
+    log,
+    ...(deps.fetch ? { fetch: deps.fetch } : {}),
+  };
+  // Antes del lector general de JSON: el agente de voz manda el historial de la llamada, que
+  // crece con cada turno y no cabe en el tope de 16 kb del resto del API.
+  app.post(VOICE_LLM_PATH, express.json({ limit: '512kb' }), createVoiceCompletions(voiceAgent));
+
   app.use(express.json({ limit: '16kb' }));
 
   // Por instancia: da las cabeceras de límite y protege en local. El freno real en producción
@@ -90,6 +109,7 @@ export function createApp(deps: AppDeps): Express {
       catalog_version: CATALOG_VERSION,
       llm_mode: env.LLM_PROVIDER === 'scripted' ? 'scripted' : 'model',
       voice_mode: env.TTS_PROVIDER === 'browser' ? 'browser' : 'provider',
+      call_mode: realtimeCallEnabled(env) ? 'realtime' : 'turns',
     };
     res.json(body);
   });
@@ -231,6 +251,18 @@ export function createApp(deps: AppDeps): Express {
     }),
   );
 
+  // Pocas por minuto: cada llamada abierta consume minutos del proveedor de voz.
+  const sessionLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 6,
+    standardHeaders: 'draft-8',
+    legacyHeaders: true,
+    handler: () => {
+      throw new HttpError(429, 'rate-limit-exceeded', 'Demasiadas llamadas. Intenta en un minuto.');
+    },
+  });
+  v1.post('/voice/sessions', sessionLimiter, createVoiceSession(voiceAgent));
+
   v1.all(
     [
       '/health',
@@ -240,6 +272,8 @@ export function createApp(deps: AppDeps): Express {
       '/reminders',
       '/narrations',
       '/voice/phrases',
+      '/voice/sessions',
+      '/voice/llm/v1/chat/completions',
     ],
     methodNotAllowed,
   );

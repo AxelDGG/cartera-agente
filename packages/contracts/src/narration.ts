@@ -35,8 +35,11 @@ export const CreateNarrationBodySchema = z.object({
     .array(z.object({ type: z.enum(NARRATABLE_BLOCKS), source: SourceSchema }))
     .min(1, { error: 'Indica qué bloques explicar.' })
     .max(NARRATION_LIMITS.maxBlocks, { error: 'Demasiados bloques para explicar.' }),
+  /** `false` pide solo el texto: quien lo va a decir es otro (el agente de voz de la llamada). */
+  speech: z.boolean().default(true),
 });
-export type CreateNarrationBody = z.infer<typeof CreateNarrationBodySchema>;
+/** Lo que manda el cliente: `speech` es opcional y vale `true` si falta. */
+export type CreateNarrationBody = z.input<typeof CreateNarrationBodySchema>;
 
 /**
  * Una frase, resuelta dos veces desde el mismo dato: `spoken` lleva la cifra redondeada y en
@@ -78,6 +81,9 @@ export const VOICE_PHRASES = {
   no_answer: 'No pude armar esa respuesta. Prueba con otra pregunta.',
   no_explanation: 'No pude preparar la explicación. Inténtalo de nuevo.',
   limit_reached: 'Llegamos al límite de esta llamada de demostración. Gracias por probarla.',
+  /** Lo que el agente dice de inmediato mientras se arma la respuesta en pantalla. */
+  checking: 'Déjame revisar.',
+  farewell: 'Con gusto. Hasta luego.',
 } as const;
 export type VoicePhraseId = keyof typeof VOICE_PHRASES;
 
@@ -93,3 +99,39 @@ export const VoicePhraseSchema = z.object({
   segment: NarrationSegmentSchema,
 });
 export type VoicePhrase = z.infer<typeof VoicePhraseSchema>;
+
+/**
+ * ¿La persona se está despidiendo? Lo deciden igual el cliente (para no lanzar una pregunta al
+ * agente) y el servidor (para responder la despedida): por eso vive en el contrato.
+ */
+export function isFarewell(text: string): boolean {
+  const plain = text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, ' ')
+    .trim();
+  if (!plain || plain.split(/\s+/).length > 8) return false;
+  return /\b(adios|hasta luego|hasta pronto|nos vemos|eso es todo|seria todo|es todo|nada mas)\b|^(no\s+)?(muchas\s+)?gracias\b/.test(
+    plain,
+  );
+}
+
+/**
+ * Mensajes que el cliente le manda al agente de voz durante una llamada en tiempo real. No son
+ * texto para decir: son una petición a este servidor, que hace de modelo del agente y contesta
+ * con palabras que él mismo redacta.
+ */
+export const VoiceAgentMessageSchema = z.discriminatedUnion('cartera', [
+  /** "Explica lo que muestran estos bloques": viaja de dónde salió cada uno, nunca sus datos. */
+  z.object({
+    cartera: z.literal('narrate'),
+    blocks: CreateNarrationBodySchema.shape.blocks,
+  }),
+  z.object({ cartera: z.literal('phrase'), id: CreateVoicePhraseBodySchema.shape.phrase }),
+]);
+export type VoiceAgentMessage = z.infer<typeof VoiceAgentMessageSchema>;
+
+/** Credencial de corta vida para abrir una llamada con el agente de voz. */
+export const VoiceSessionSchema = z.object({ token: z.string().min(1) });
+export type VoiceSession = z.infer<typeof VoiceSessionSchema>;

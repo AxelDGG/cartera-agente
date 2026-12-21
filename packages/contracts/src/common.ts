@@ -24,6 +24,13 @@ export const YearMonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 export const VoiceModeSchema = z.enum(['browser', 'provider']);
 export type VoiceMode = z.infer<typeof VoiceModeSchema>;
 
+/**
+ * Cómo es la llamada con el agente. `realtime`: un agente de voz maneja el audio y las
+ * interrupciones, con este servidor como su modelo. `turns`: por turnos, con el navegador.
+ */
+export const CallModeSchema = z.enum(['turns', 'realtime']);
+export type CallMode = z.infer<typeof CallModeSchema>;
+
 /** Forma única de error del API: texto en español y código en kebab-case. */
 export const ApiErrorSchema = z.object({
   error: z.string(),
@@ -37,6 +44,8 @@ export const ERROR_CODES = [
   'method-not-allowed',
   'origin-not-allowed',
   'rate-limit-exceeded',
+  'unauthorized',
+  'voice-unavailable',
   'payload-too-large',
   'agent-timeout',
   'provider-unavailable',

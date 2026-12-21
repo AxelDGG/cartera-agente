@@ -39,6 +39,7 @@ import { reminderKey, type ChartTools, type Entrance } from '@/features/surface/
 import { healthQueryOptions } from '@/features/system/system.api';
 import { useDictation } from '@/features/voice/use-dictation';
 import { useVoice } from '@/features/voice/use-voice';
+import { useRealtimeCall } from '@/features/voice/use-realtime-call';
 import { VoiceCard } from '@/features/voice/voice-card';
 import { usePrefersReducedMotion } from '@/shared/lib/use-reduced-motion';
 import { ListeningMic, RingingPhone, Ripple } from '@/shared/ui/animated-icons';
@@ -192,7 +193,16 @@ export function Workspace() {
     ask: (question) => ask(question, true),
     providerVoice: health?.voice_mode === 'provider',
   });
-  const voiceActive = voice.phase !== 'idle';
+  // Con agente de voz configurado, la llamada es en tiempo real; si el proveedor no responde
+  // (sin minutos, sin red), cae a la llamada por turnos.
+  const realtimeCall = health?.call_mode === 'realtime';
+  const live = useRealtimeCall({
+    turns,
+    working,
+    ask: (question) => ask(question, true),
+    onUnavailable: () => voice.startCall(),
+  });
+  const voiceActive = voice.phase !== 'idle' || live.active || Boolean(live.error);
 
   function toggleDictation() {
     if (dictation.listening) {
@@ -307,13 +317,14 @@ export function Workspace() {
               )}
             </button>
           ) : null}
-          {voice.canCall ? (
+          {voice.canCall || realtimeCall ? (
             <button
               type="button"
               onClick={() => {
                 dictation.cancel();
                 setRings((count) => count + 1);
-                voice.startCall();
+                if (realtimeCall) void live.start();
+                else voice.startCall();
               }}
               disabled={working || voiceActive}
               aria-label="Llamar al agente"
@@ -515,7 +526,21 @@ export function Workspace() {
       </div>
 
       <AnimatePresence>
-        {voiceActive ? (
+        {live.active || live.error ? (
+          <VoiceCard
+            key="realtime"
+            realtime
+            mode="call"
+            phase={live.phase === 'idle' ? 'paused' : live.phase}
+            caption={live.caption}
+            seconds={live.seconds}
+            error={live.error}
+            onHangUp={live.hangUp}
+            onInterrupt={() => undefined}
+            onResume={() => undefined}
+            onFinishSpeaking={() => undefined}
+          />
+        ) : voice.phase !== 'idle' ? (
           <VoiceCard
             key="voice"
             mode={voice.mode}

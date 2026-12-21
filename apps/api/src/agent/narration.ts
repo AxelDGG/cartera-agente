@@ -29,6 +29,8 @@ import { TurnStore, type StoredResult } from './turn-store.js';
 
 export interface NarrateInput {
   readonly blocks: ReadonlyArray<{ readonly type: NarratableBlock; readonly source: Source }>;
+  /** `false`: solo el texto, sin voz de proveedor. */
+  readonly speech?: boolean | undefined;
 }
 
 /** Puerto de narración: explica en voz lo que muestran unos bloques. */
@@ -464,6 +466,7 @@ export function createNarrate(deps: NarrateDeps): Narrate {
       ctx.today,
     );
     if (!narration) throw new NarrationError('No hay nada que explicar en esa respuesta.');
+    if (input.speech === false) return narration;
     return { ...narration, ...(await voiced(ctx, deps, narration.segments)) };
   };
 }

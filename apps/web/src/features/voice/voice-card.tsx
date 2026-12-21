@@ -33,6 +33,11 @@ export interface VoiceCardProps {
   readonly onInterrupt: () => void;
   readonly onResume: () => void;
   readonly onFinishSpeaking: () => void;
+  /**
+   * Llamada en tiempo real: el proveedor maneja los turnos y se le interrumpe hablando, así que
+   * no hay botones de turno.
+   */
+  readonly realtime?: boolean;
 }
 
 /**
@@ -64,6 +69,7 @@ export function VoiceCard(props: VoiceCardProps) {
   }, [present]);
 
   const inCall = mode === 'call';
+  const turnButtons = inCall && !props.realtime;
 
   return (
     <m.section
@@ -115,7 +121,11 @@ export function VoiceCard(props: VoiceCardProps) {
             {caption.text}
           </>
         ) : phase === 'listening' ? (
-          <span className="text-muted-foreground">Haz tu pregunta en voz alta…</span>
+          <span className="text-muted-foreground">
+            {props.realtime
+              ? 'Habla cuando quieras; puedes interrumpirme.'
+              : 'Haz tu pregunta en voz alta…'}
+          </span>
         ) : null}
       </p>
 
@@ -126,7 +136,7 @@ export function VoiceCard(props: VoiceCardProps) {
       ) : null}
 
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {inCall && phase === 'speaking' ? (
+        {turnButtons && phase === 'speaking' ? (
           <button
             type="button"
             onClick={props.onInterrupt}
@@ -136,7 +146,7 @@ export function VoiceCard(props: VoiceCardProps) {
             Interrumpir y hablar
           </button>
         ) : null}
-        {inCall && phase === 'listening' ? (
+        {turnButtons && phase === 'listening' ? (
           <button
             type="button"
             onClick={props.onFinishSpeaking}
@@ -146,7 +156,7 @@ export function VoiceCard(props: VoiceCardProps) {
             Listo, ya pregunté
           </button>
         ) : null}
-        {inCall && phase === 'paused' ? (
+        {turnButtons && phase === 'paused' ? (
           <button
             type="button"
             onClick={props.onResume}

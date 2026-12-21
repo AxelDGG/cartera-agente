@@ -15,8 +15,13 @@ const SECRETS: ReadonlyArray<{ variable: string; parameter: string | undefined; 
     {
       variable: 'ELEVENLABS_API_KEY',
       parameter: process.env.ELEVENLABS_API_KEY_PARAM,
-      // La llave de voz solo se lee si la voz de proveedor está encendida.
-      needed: process.env.TTS_PROVIDER === 'elevenlabs',
+      // La llave de voz se lee si hay voz de proveedor o llamada en tiempo real.
+      needed: process.env.TTS_PROVIDER === 'elevenlabs' || Boolean(process.env.ELEVENLABS_AGENT_ID),
+    },
+    {
+      variable: 'VOICE_AGENT_SECRET',
+      parameter: process.env.VOICE_AGENT_SECRET_PARAM,
+      needed: Boolean(process.env.ELEVENLABS_AGENT_ID),
     },
   ];
 

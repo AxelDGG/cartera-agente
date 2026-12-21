@@ -37,6 +37,7 @@ export function buildApp(
   env: Record<string, string> = {},
   log: (entry: Record<string, unknown>) => void = () => {},
   speech?: SpeechSynthesizer,
+  fetch?: typeof globalThis.fetch,
 ) {
   const { repo, runTurn } = buildRunTurn();
   return createApp({
@@ -45,6 +46,7 @@ export function buildApp(
     repo,
     outbox: createSimulatedOutbox(log),
     runTurn,
+    ...(fetch ? { fetch } : {}),
     narrate: createNarrate({ repo, tools: createToolRegistry(), speech, log }),
     speakPhrase: createSpeakPhrase({ speech, log }),
     log,

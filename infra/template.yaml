@@ -33,6 +33,14 @@ Parameters:
     Type: String
     Default: ''
     Description: Id de la voz de ElevenLabs. Obligatorio si TtsProvider es elevenlabs.
+  ElevenLabsAgentId:
+    Type: String
+    Default: ''
+    Description: Id del agente de voz de ElevenLabs para la llamada en tiempo real. Vacío deja la llamada por turnos.
+  VoiceAgentSecretParam:
+    Type: String
+    Default: cartera/voice-agent-secret
+    Description: Parámetro SecureString de SSM con el secreto que el agente de voz presenta a este API, SIN diagonal inicial.
   ReservedConcurrency:
     Type: Number
     Default: -1
@@ -85,12 +93,16 @@ Resources:
           TTS_PROVIDER: !Ref TtsProvider
           ELEVENLABS_VOICE_ID: !Ref ElevenLabsVoiceId
           ELEVENLABS_API_KEY_PARAM: !Sub /${ElevenLabsKeyParam}
+          ELEVENLABS_AGENT_ID: !Ref ElevenLabsAgentId
+          VOICE_AGENT_SECRET_PARAM: !Sub /${VoiceAgentSecretParam}
       Policies:
         # Solo lectura de ese parámetro. La llave nunca está en la plantilla ni en el repositorio.
         - SSMParameterReadPolicy:
             ParameterName: !Ref AnthropicKeyParam
         - SSMParameterReadPolicy:
             ParameterName: !Ref ElevenLabsKeyParam
+        - SSMParameterReadPolicy:
+            ParameterName: !Ref VoiceAgentSecretParam
       FunctionUrlConfig:
         AuthType: NONE
         InvokeMode: RESPONSE_STREAM
