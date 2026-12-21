@@ -1,0 +1,25 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+
+.vercel/
+
+# Paquete de despliegue del API para AWS Lambda (se genera con scripts/build-lambda.mjs).
+apps/api/.lambda/
+.aws-sam/
+
+# Archivo que el servidor de desarrollo de Next.js genera en cada arranque.
+apps/web/AGENTS.md
+
+# Notas internas de planeación: no se publican.
+docs/PLAN.md
+docs/revisiones/

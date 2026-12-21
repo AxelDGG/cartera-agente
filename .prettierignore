@@ -1,0 +1,9 @@
+node_modules
+dist
+.next
+.lambda
+pnpm-lock.yaml
+docs
+test-results
+playwright-report
+next-env.d.ts

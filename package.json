@@ -1,0 +1,26 @@
+{
+  "name": "cartera-agente",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cartera: agente de cobranza que responde con interfaz generada. Demo independiente.",
+  "license": "MIT",
+  "packageManager": "pnpm@10.12.4",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel -r dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "format": "prettier --write .",
+    "postinstall": "pnpm --filter @cartera/contracts build",
+    "check:tokens": "node scripts/check-tokens.mjs",
+    "build:lambda": "node scripts/build-lambda.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "prettier": "^3"
+  }
+}
