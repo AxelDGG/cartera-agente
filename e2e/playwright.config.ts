@@ -35,7 +35,13 @@ export default defineConfig({
             url: 'http://localhost:8787/api/v1/health',
             reuseExistingServer: !process.env.CI,
             cwd: '..',
-            env: { LLM_PROVIDER: 'scripted', ALLOWED_ORIGINS: 'http://localhost:3000' },
+            // La batería hace unas veinte preguntas por minuto, justo el límite por defecto del
+            // API: se sube aquí para que un reintento no falle por frecuencia.
+            env: {
+              LLM_PROVIDER: 'scripted',
+              ALLOWED_ORIGINS: 'http://localhost:3000',
+              RATE_LIMIT_PER_MINUTE: '200',
+            },
           },
           {
             command: `pnpm --filter @cartera/web ${script}`,
