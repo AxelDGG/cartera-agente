@@ -17,6 +17,15 @@ gráficas con tus cifras, más acciones que tú apruebas.
 | "¿Cómo va mi cobranza contra el mes pasado?"    | Cobrado y facturado por mes, y antigüedad de saldos              |
 | "Prepárale un recordatorio a Grupo Punta Brava" | Borrador de WhatsApp que tú apruebas; el envío es simulado       |
 
+Y alrededor de cada respuesta:
+
+- **Guardadas.** Cualquier gráfica se guarda en una colección que vive en tu navegador y se
+  consulta cuando quieras. Se guarda el dato, no una imagen, así que se vuelve a pintar nítida; y
+  se puede descargar como PNG.
+- **Dictado.** Dices la pregunta, el texto aparece en el campo y tú decides cuándo enviarlo.
+- **Voz.** "Escuchar explicación" te cuenta la respuesta en voz alta, con subtítulos. La llamada
+  hace lo mismo por turnos: explica, escucha tu siguiente pregunta y explica lo que arma.
+
 Tres reglas sostienen todo lo demás:
 
 1. **Tú apruebas.** El agente propone. Nada con efecto ocurre sin un clic, y ese clic va por REST,
@@ -24,6 +33,7 @@ Tres reglas sostienen todo lo demás:
 2. **Las cifras no pasan por el modelo.** El modelo elige bloques y consultas; los números los pone
    el servidor desde los datos. El modelo no puede escribir dígitos: cita cifras con marcadores
    (`{{d1.total_overdue}}`) que resuelve el servidor, y un texto con dígitos sueltos se descarta.
+   En voz es igual: lo que se oye lo redacta el servidor desde los datos.
 3. **Hecho para México.** Pesos, fechas en español, RFC, PUE y PPD, y "hoy" en hora de Ciudad de México.
 
 ## Arquitectura
@@ -109,10 +119,29 @@ sería una tabla con llave única y el hash del cuerpo, detrás del mismo puerto
 stream al cliente. La aprobación humana no usa la del SDK: es REST, por la regla 1. El puerto propio
 es `runTurn`, así que cambiar de librería toca un archivo.
 
+**En voz, la misma regla de cifras.** Un modelo de voz en tiempo real diría los montos por su
+cuenta, y eso es justo lo que la regla 2 prohíbe. Aquí la explicación la redacta el servidor
+(`POST /api/v1/narrations`): el cliente manda de cada bloque solo de dónde salió, nunca sus datos;
+el servidor vuelve a consultar y arma cada frase dos veces desde el mismo valor. Lo que se oye va
+redondeado y en palabras ("casi un millón setecientos mil pesos"; el "casi" lo decide el servidor,
+que sabe hacia dónde redondeó) y el subtítulo lleva la cifra exacta de la pantalla. La voz tiene
+dos orígenes para ese mismo texto. Con `TTS_PROVIDER=elevenlabs` el servidor manda cada frase ya
+redactada a ElevenLabs y devuelve el audio dentro de la respuesta; sin proveedor, o si este falla,
+habla el navegador. No existe una ruta que sintetice texto libre: las frases fijas de la llamada
+viven en el contrato y el cliente pide solo cuál (`POST /api/v1/voice/phrases`). Un agente de
+llamadas que use este servidor como su modelo entraría como otro adaptador del mismo puerto.
+
+**Guardar el dato, no la imagen.** Una gráfica guardada es su bloque ya hidratado, con la consulta
+que lo produjo y el día de sus datos. Lo leído del navegador se valida con el mismo esquema del
+contrato, porque sobrevive a despliegues. Lo guardado nunca vuelve al servidor como dato.
+
 **Lo que quedó fuera, y por dónde entra.** Autenticación y varias empresas entran por
 `RequestContext` (`company_id` ya es el primer parámetro de herramientas y repositorio). Postgres
 entra como otro adaptador de `PortfolioRepository`, que ya es asíncrono. El envío real entra por
-`ReminderOutbox`. Trazas del modelo, conciliación y voz no están.
+`ReminderOutbox`. La explicación en voz hoy sale de plantillas: que la redacte un modelo pide antes
+extender la regla de dígitos a cantidades dichas con palabras ("dos millones", "la mitad"). La
+llamada es por turnos y se interrumpe con un botón; interrumpir hablando pide un proveedor que
+cancele el eco. Trazas del modelo y conciliación no están.
 
 ## El modelo, con números
 
@@ -133,10 +162,18 @@ Los tres respondieron los cuatro flujos sin bloques descartados. El modelo se el
 - Por petición: tamaño del cuerpo, largo de la pregunta, número de consultas y 45 s por turno.
 - Si la persona cierra la pestaña, se cancela la llamada al modelo.
 - Un `POST` que venga de otro origen se rechaza.
+- La explicación en voz no usa modelo. Por defecto el audio lo produce el navegador, sin costo. Con
+  voz de proveedor, lo sintetizado es siempre texto del servidor, con tope de caracteres por
+  petición y memoria de frases repetidas; el tope de gasto real es la cuota del plan del proveedor.
+  El dictado lo transcribe el navegador de quien habla; el servidor recibe solo el texto que esa
+  persona decidió enviar.
 - El límite de frecuencia de la app es por instancia; el freno real es el tope de gasto de la llave.
 
 Límites honestos: la cartera es generada (determinista, relativa a hoy), no hay cuentas de usuario,
-el envío del recordatorio es simulado y nada persiste entre visitas.
+el envío del recordatorio es simulado y el servidor no guarda nada entre visitas (el historial y
+las gráficas guardadas viven en el navegador). El dictado depende del navegador y se
+ofrece solo donde existe; sin voz de proveedor, la calidad de la voz es la que ese navegador tenga
+en español.
 
 ## Diseño
 
@@ -145,6 +182,14 @@ casi sin sombras. Todos los valores viven en `apps/web/src/styles/tokens.css`, y
 falla si aparece un color literal en otro archivo. Dos desviaciones deliberadas, por contraste AA:
 el texto de "Vencido" y el icono de "Pagado" son más oscuros que en la referencia. La fuente de
 títulos es Inter Tight, de licencia abierta.
+
+El movimiento se reparte en dos. Con [Motion](https://motion.dev) va lo que CSS no resuelve bien:
+salidas (tarjeta de voz, cápsula de "detener", chips del historial, gráficas guardadas), alturas
+que se abren y cierran para que nada brinque, el vuelo con resortes al guardar y cuatro iconos
+animados. Se carga diferido (`LazyMotion` con `domAnimation`) y suma unos 16 KB gzip a la carga
+inicial. Las entradas simples, la cascada de las respuestas y el dibujo de las gráficas se quedaron
+en CSS porque ya funcionaban sin JavaScript extra; el panel de guardadas usa los atributos de
+transición de Base UI. Todo respeta `prefers-reduced-motion`.
 
 ## Despliegue
 
@@ -158,6 +203,10 @@ pnpm build:lambda
 sam deploy --template-file infra/template.yaml --stack-name cartera-api --resolve-s3 \
   --capabilities CAPABILITY_IAM --parameter-overrides AllowedOrigins=https://<cliente>
 ```
+
+La voz de proveedor es opcional. Para encenderla se guarda su llave en otro parámetro
+(`/cartera/elevenlabs-api-key`) y se agregan al despliegue `TtsProvider=elevenlabs` y
+`ElevenLabsVoiceId=<voz>`. Sin eso, el API manda texto y habla el navegador.
 
 Elegí Lambda y no un contenedor siempre encendido porque el tráfico de una demo es esporádico:
 escala a cero y no hay balanceador que mantener. Siguiente paso natural: desplegar desde GitHub

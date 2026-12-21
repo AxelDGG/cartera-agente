@@ -20,6 +20,5 @@ apps/api/.lambda/
 # Archivo que el servidor de desarrollo de Next.js genera en cada arranque.
 apps/web/AGENTS.md
 
-# Notas internas de planeación: no se publican.
-docs/PLAN.md
-docs/revisiones/
+# Notas internas de planeación y propuestas: no se publican.
+docs/
