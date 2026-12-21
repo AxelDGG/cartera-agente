@@ -1,10 +1,13 @@
 import { KpiStrip } from '@/features/portfolio/kpi-strip';
+import { SavedPanel } from '@/features/saved/saved-panel';
+import { StackPanel } from '@/features/stack/stack-panel';
 import { ModePill } from '@/features/system/mode-pill';
 import { Workspace } from './workspace';
 
 const REPO_URL = process.env.NEXT_PUBLIC_REPO_URL;
 
-// Barra, encabezado y pie se sirven como HTML; solo <Workspace /> es interactivo.
+// Barra, encabezado y pie se sirven como HTML; las islas de cliente son <Workspace />, los
+// botones de stack y de guardadas y los indicadores en vivo.
 export default function Home() {
   return (
     <>
@@ -21,15 +24,16 @@ export default function Home() {
           <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
             Demo
           </span>
-          <ModePill />
-          {REPO_URL ? (
-            <a
-              href={REPO_URL}
-              className="ml-auto rounded-md px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-muted"
-            >
-              Cómo está hecho
-            </a>
-          ) : null}
+          {/* En teléfono la barra prioriza la marca, el aviso de demo y las acciones. */}
+          <span className="hidden sm:contents">
+            <ModePill />
+          </span>
+          {/* El enlace al repositorio vive dentro del panel de stack, junto al diagrama: ahí se
+              entiende qué se va a ver, y la barra de teléfono queda con dos botones. */}
+          <div className="ml-auto flex items-center gap-1">
+            <StackPanel repoUrl={REPO_URL} />
+            <SavedPanel />
+          </div>
         </div>
       </header>
 
@@ -40,8 +44,8 @@ export default function Home() {
               Pregúntale a tu cartera.
             </h1>
             <p className="max-w-xl text-[1.0625rem] text-subtle">
-              Escribe la pregunta. La respuesta llega armada: indicadores, tablas y gráficas con tus
-              cifras. Tú apruebas cada acción.
+              Escribe o dicta la pregunta. La respuesta llega armada: indicadores, tablas y gráficas
+              con tus cifras. Tú apruebas cada acción.
             </p>
           </div>
         </section>

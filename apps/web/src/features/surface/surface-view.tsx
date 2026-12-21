@@ -9,7 +9,8 @@ import { InvoiceTableBlock } from './blocks/invoice-table';
 import { KpiBlock } from './blocks/kpi';
 import { ReminderDraftBlock } from './blocks/reminder-draft';
 import { CalloutBlock, TextBlock } from './blocks/text';
-import type { BlockProps, OnAction } from './types';
+import { enterDelay } from './enter';
+import type { BlockProps, ChartBlock, ChartTools, Entrance, OnAction } from './types';
 
 // Las gráficas pesan y no aportan al primer render: se cargan aparte, reservando su alto.
 // (next/dynamic exige las opciones como objeto literal en cada llamada).
@@ -64,6 +65,26 @@ class BlockBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
+const NO_REMINDERS: ReadonlySet<string> = new Set();
+const noAction: OnAction = () => {};
+
+/** Una gráfica suelta, fuera de una respuesta: así se pintan las guardadas. */
+export function ChartBlockView({ block, charts }: { block: ChartBlock; charts: ChartTools }) {
+  const BlockComponent = BLOCKS[block.type] as ComponentType<BlockProps<ChartBlock['type']>>;
+  return (
+    <BlockBoundary>
+      <BlockComponent
+        block={block}
+        onAction={noAction}
+        sentReminders={NO_REMINDERS}
+        disabled={false}
+        entrance="fade"
+        charts={charts}
+      />
+    </BlockBoundary>
+  );
+}
+
 type Group = { layout: 'kpis' | 'charts' | 'full'; blocks: Block[] };
 
 /**
@@ -87,12 +108,20 @@ const KPI_COLUMNS: Record<number, string> = {
   3: 'grid-cols-1 sm:grid-cols-3',
 };
 
+/** Milisegundos entre la entrada de un bloque y la del siguiente. */
+const STAGGER_MS = 70;
+/** Con muchos bloques, el último no espera más que esto. */
+const MAX_DELAY_MS = 350;
+
 export interface SurfaceViewProps {
   readonly surface: Surface;
   readonly onAction: OnAction;
   readonly sentReminders: ReadonlySet<string>;
   /** Mientras hay un turno en curso, las acciones de respuestas anteriores se desactivan. */
   readonly disabled?: boolean;
+  readonly entrance?: Entrance;
+  /** Guardar y descargar gráficas: lo conecta quien monta la superficie. */
+  readonly charts?: ChartTools | undefined;
 }
 
 /** Pinta una superficie ya validada e hidratada por el servidor. */
@@ -101,6 +130,8 @@ export function SurfaceView({
   onAction,
   sentReminders,
   disabled = false,
+  entrance = 'fade',
+  charts,
 }: SurfaceViewProps) {
   if (surface.catalog_version !== CATALOG_VERSION) {
     return (
@@ -113,42 +144,79 @@ export function SurfaceView({
     );
   }
 
-  const render = (block: Block, key: number) => {
+  const staggered = entrance !== 'fade';
+  const groups = groupBlocks(surface.blocks);
+  /** Posición del primer bloque de cada grupo dentro de la respuesta, para escalonar la entrada. */
+  const offsets = groups.map((_, index) =>
+    groups.slice(0, index).reduce((count, group) => count + group.blocks.length, 0),
+  );
+  const entry = (position: number) =>
+    staggered
+      ? {
+          className: 'enter',
+          style: enterDelay(Math.min((position + 1) * STAGGER_MS, MAX_DELAY_MS)),
+        }
+      : { className: undefined, style: undefined };
+
+  const renderBlock = (block: Block) => {
     const BlockComponent = BLOCKS[block.type] as ComponentType<BlockProps<BlockType>>;
     return (
-      <BlockBoundary key={key}>
+      <BlockBoundary>
         <BlockComponent
           block={block}
           onAction={onAction}
           sentReminders={sentReminders}
           disabled={disabled}
+          entrance={entrance}
+          charts={charts}
         />
       </BlockBoundary>
     );
   };
 
   return (
-    <section aria-label={surface.title} className="reveal flex flex-col gap-4">
-      <h2 className="text-[1.5rem] md:text-[1.875rem]">{surface.title}</h2>
-      {groupBlocks(surface.blocks).map((group, index) => {
+    <section
+      aria-label={surface.title}
+      className={`flex flex-col gap-4 ${staggered ? '' : 'reveal'}`}
+    >
+      <h2
+        className={`text-[1.5rem] md:text-[1.875rem] ${staggered ? 'enter' : ''}`}
+        style={staggered ? enterDelay(0) : undefined}
+      >
+        {surface.title}
+      </h2>
+      {groups.map((group, groupIndex) => {
+        const offset = offsets[groupIndex] ?? 0;
         if (group.layout === 'kpis') {
           return (
             <div
-              key={index}
+              key={groupIndex}
               className={`grid gap-3 ${KPI_COLUMNS[group.blocks.length] ?? 'grid-cols-2 md:grid-cols-4'}`}
             >
-              {group.blocks.map(render)}
+              {group.blocks.map((block, index) => (
+                <div key={index} {...entry(offset + index)}>
+                  {renderBlock(block)}
+                </div>
+              ))}
             </div>
           );
         }
         if (group.layout === 'charts' && group.blocks.length > 1) {
           return (
-            <div key={index} className="grid gap-4 md:grid-cols-2">
-              {group.blocks.map(render)}
+            <div key={groupIndex} className="grid gap-4 md:grid-cols-2">
+              {group.blocks.map((block, index) => (
+                <div key={index} {...entry(offset + index)}>
+                  {renderBlock(block)}
+                </div>
+              ))}
             </div>
           );
         }
-        return group.blocks.map((block, inner) => render(block, index * 100 + inner));
+        return group.blocks.map((block, index) => (
+          <div key={`${groupIndex}-${index}`} {...entry(offset + index)}>
+            {renderBlock(block)}
+          </div>
+        ));
       })}
     </section>
   );

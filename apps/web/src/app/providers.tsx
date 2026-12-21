@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ApiRequestError } from '@/shared/api/http';
+import { MotionProvider } from '@/shared/ui/motion-provider';
 
 function createQueryClient() {
   return new QueryClient({
@@ -20,5 +21,9 @@ function createQueryClient() {
 
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(createQueryClient);
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <MotionProvider>{children}</MotionProvider>
+    </QueryClientProvider>
+  );
 }

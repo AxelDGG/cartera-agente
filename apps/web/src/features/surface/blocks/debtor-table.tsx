@@ -2,9 +2,10 @@ import { cn } from '@/shared/lib/cn';
 import { formatMoneyExact } from '@/shared/lib/format';
 import { InitialsAvatar } from '@/shared/ui/initials-avatar';
 import { Table, Td, Th } from '@/shared/ui/table';
+import { enterDelay } from '../enter';
 import type { BlockProps } from '../types';
 
-export function DebtorTableBlock({ block }: BlockProps<'debtor_table'>) {
+export function DebtorTableBlock({ block, entrance }: BlockProps<'debtor_table'>) {
   if (block.rows.length === 0) {
     return (
       <p className="rounded-2xl bg-card px-5 py-8 text-center text-sm text-muted-foreground shadow-ring">
@@ -28,8 +29,15 @@ export function DebtorTableBlock({ block }: BlockProps<'debtor_table'>) {
           </tr>
         </thead>
         <tbody>
-          {block.rows.map((row) => (
-            <tr key={row.customer_id} className="transition-colors hover:bg-row-hover">
+          {block.rows.map((row, index) => (
+            <tr
+              key={row.customer_id}
+              className={cn(
+                'transition-colors hover:bg-row-hover',
+                entrance === 'build' && 'enter',
+              )}
+              style={entrance === 'build' ? enterDelay(Math.min(index, 12) * 40 + 250) : undefined}
+            >
               <Td className="w-full max-w-0">
                 <div className="flex min-w-0 items-center gap-3">
                   <InitialsAvatar

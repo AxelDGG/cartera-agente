@@ -16,7 +16,7 @@ import {
 import { AGING_BUCKETS } from '@cartera/contracts';
 import { formatMoney, formatMoneyCompact, formatMonth } from '@/shared/lib/format';
 import { useMediaQuery } from '@/shared/lib/use-media-query';
-import type { BlockProps } from '../types';
+import type { BlockProps, Entrance } from '../types';
 import { ChartFrame, LegendItem } from './chart-frame';
 
 // Los colores salen de tokens; las gráficas no llevan literales.
@@ -33,7 +33,12 @@ const TOOLTIP = {
 } as const;
 
 const money = (value: unknown) => formatMoney(Number(value));
-export function BarChartBlock({ block }: BlockProps<'bar_chart'>) {
+/** `'auto'` deja que la librería respete el movimiento reducido del sistema. */
+const draws = (entrance: Entrance) =>
+  entrance === 'build' || entrance === 'draw' ? 'auto' : false;
+const DRAW = { animationBegin: 250, animationDuration: 900, animationEasing: 'ease-out' } as const;
+
+export function BarChartBlock({ block, entrance, charts }: BlockProps<'bar_chart'>) {
   // En pantallas angostas las etiquetas ceden espacio a las barras.
   const wide = useMediaQuery('(min-width: 768px)');
   const labelWidth = wide ? 176 : 104;
@@ -43,11 +48,12 @@ export function BarChartBlock({ block }: BlockProps<'bar_chart'>) {
     label.length > maxChars ? `${label.slice(0, maxChars - 1)}…` : label;
 
   return (
-    <ChartFrame title={block.title} ariaLabel={block.aria_label}>
+    <ChartFrame block={block} charts={charts}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
           data={block.items}
           layout="vertical"
+          accessibilityLayer={false}
           margin={{ top: 0, right: 56, bottom: 0, left: 0 }}
         >
           <XAxis type="number" hide />
@@ -66,7 +72,8 @@ export function BarChartBlock({ block }: BlockProps<'bar_chart'>) {
             fill="var(--chart-1)"
             radius={[0, 6, 6, 0]}
             barSize={22}
-            isAnimationActive={false}
+            isAnimationActive={draws(entrance)}
+            {...DRAW}
           >
             <LabelList
               dataKey="value"
@@ -81,12 +88,12 @@ export function BarChartBlock({ block }: BlockProps<'bar_chart'>) {
   );
 }
 
-export function LineChartBlock({ block }: BlockProps<'line_chart'>) {
+export function LineChartBlock({ block, entrance, charts }: BlockProps<'line_chart'>) {
   const data = block.points.map((point) => ({ ...point, label: formatMonth(point.month) }));
   return (
     <ChartFrame
-      title={block.title}
-      ariaLabel={block.aria_label}
+      block={block}
+      charts={charts}
       legend={
         <span className="flex gap-3">
           <LegendItem color="var(--chart-1)" label="Cobrado" />
@@ -95,7 +102,11 @@ export function LineChartBlock({ block }: BlockProps<'line_chart'>) {
       }
     >
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+        <LineChart
+          data={data}
+          accessibilityLayer={false}
+          margin={{ top: 8, right: 12, bottom: 0, left: 0 }}
+        >
           <CartesianGrid stroke="var(--line)" vertical={false} />
           <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} />
           <YAxis
@@ -120,7 +131,8 @@ export function LineChartBlock({ block }: BlockProps<'line_chart'>) {
             strokeWidth={2}
             strokeDasharray="4 4"
             dot={false}
-            isAnimationActive={false}
+            isAnimationActive={draws(entrance)}
+            {...DRAW}
           />
           <Line
             type="monotone"
@@ -128,7 +140,8 @@ export function LineChartBlock({ block }: BlockProps<'line_chart'>) {
             stroke="var(--chart-1)"
             strokeWidth={2.5}
             dot={{ r: 3, fill: 'var(--chart-1)' }}
-            isAnimationActive={false}
+            isAnimationActive={draws(entrance)}
+            {...DRAW}
           />
         </LineChart>
       </ResponsiveContainer>
@@ -144,12 +157,16 @@ const BUCKET_LABELS: Record<(typeof AGING_BUCKETS)[number], string> = {
   '90+': 'Más de 90',
 };
 
-export function AgingChartBlock({ block }: BlockProps<'aging_chart'>) {
+export function AgingChartBlock({ block, entrance, charts }: BlockProps<'aging_chart'>) {
   const data = block.buckets.map((bucket) => ({ ...bucket, label: BUCKET_LABELS[bucket.bucket] }));
   return (
-    <ChartFrame title={block.title} ariaLabel={block.aria_label}>
+    <ChartFrame block={block} charts={charts}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 20, right: 4, bottom: 0, left: 4 }}>
+        <BarChart
+          data={data}
+          accessibilityLayer={false}
+          margin={{ top: 20, right: 4, bottom: 0, left: 4 }}
+        >
           <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} interval={0} />
           <YAxis hide />
           <Tooltip
@@ -159,7 +176,7 @@ export function AgingChartBlock({ block }: BlockProps<'aging_chart'>) {
             ]}
             {...TOOLTIP}
           />
-          <Bar dataKey="amount" radius={[6, 6, 0, 0]} isAnimationActive={false}>
+          <Bar dataKey="amount" radius={[6, 6, 0, 0]} isAnimationActive={draws(entrance)} {...DRAW}>
             {data.map((bucket) => (
               <Cell
                 key={bucket.bucket}

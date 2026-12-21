@@ -16,12 +16,18 @@ import { formatDate, formatDueIn, formatMoney, formatMoneyExact } from '@/shared
 import { Button } from '@/shared/ui/button';
 import { StatusPill } from '@/shared/ui/status-pill';
 import { SortButton, Table, Td, Th, ariaSort } from '@/shared/ui/table';
+import { enterDelay } from '../enter';
 import type { BlockProps } from '../types';
 
 const column = createColumnHelper<InvoiceRow>();
 const folio = (row: InvoiceRow) => `${row.series}-${row.invoice_num}`;
 
-export function InvoiceTableBlock({ block, onAction, disabled }: BlockProps<'invoice_table'>) {
+export function InvoiceTableBlock({
+  block,
+  onAction,
+  disabled,
+  entrance,
+}: BlockProps<'invoice_table'>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const rowAction = block.row_action;
 
@@ -160,8 +166,15 @@ export function InvoiceTableBlock({ block, onAction, disabled }: BlockProps<'inv
           ))}
         </thead>
         <tbody>
-          {table.getRowModel().rows.map((row) => (
-            <tr key={row.id} className="transition-colors hover:bg-row-hover">
+          {table.getRowModel().rows.map((row, index) => (
+            <tr
+              key={row.id}
+              className={cn(
+                'transition-colors hover:bg-row-hover',
+                entrance === 'build' && 'enter',
+              )}
+              style={entrance === 'build' ? enterDelay(Math.min(index, 12) * 40 + 250) : undefined}
+            >
               {row.getVisibleCells().map((cell) => (
                 <Td
                   key={cell.id}
