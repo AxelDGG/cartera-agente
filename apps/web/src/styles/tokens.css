@@ -1,0 +1,142 @@
+/*
+ * Tokens visuales. Único archivo donde puede aparecer un color literal
+ * (lo verifica scripts/check-tokens.mjs).
+ *
+ * Capa 1: primitivas. Capa 2: alias semánticos que consumen los componentes y Tailwind.
+ */
+:root {
+  /* --- Primitivas ------------------------------------------------------------------------- */
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --neutral-10: #fcfcfc;
+  --neutral-20: #f5f5f5;
+  --neutral-30: #fafafa;
+  --line: #e8e8e8;
+  --ink: #171717;
+  --ink-2: #1d1d1f;
+  --muted: #565656;
+  --muted-fg: #737373;
+
+  --brand: #0062ff;
+  --brand-hover: #0052d6;
+  --brand-soft: #eaf1ff;
+  --brand-soft-2: #dbeafe;
+  --on-brand: #ffffff;
+  --gradient: linear-gradient(135deg, #eaf1ff 0%, #f6faff 60%, #ffffff 100%);
+
+  --danger: #e5484d;
+
+  /* Estados de cobranza. El texto de "vencido" y el icono de "pagado" están oscurecidos
+     respecto al sitio de referencia para cumplir contraste AA. */
+  --paid-bg: #e2f6ea;
+  --paid-fg: #016630;
+  --paid-icon: #007a33;
+  --overdue-bg: #fedcdb;
+  --overdue-fg: #b42318;
+  --partial-bg: #fef3c6;
+  --partial-fg: #973c00;
+  --pending-bg: #f5f5f5;
+  --pending-fg: #525252;
+
+  /* Gráficas: azul de marca, azules claros y gris. */
+  --chart-1: #0062ff;
+  --chart-2: #51a2ff;
+  --chart-3: #bedbff;
+  --chart-4: #a3a3a3;
+
+  /* Avatares de iniciales. */
+  --avatar-1: #ceece1;
+  --avatar-2: #dfecce;
+  --avatar-3: #ced2ec;
+  --avatar-4: #dee3d6;
+  --avatar-5: #d6e3df;
+  --avatar-6: #e0e3f9;
+
+  --radius: 0.5rem;
+  --shadow-ring: 0 2px 2px rgb(23 23 23 / 0.05), 0 0 0 1px rgb(23 23 23 / 0.08);
+  --shadow-button: 0 2px 1px rgb(23 23 23 / 0.04);
+  --shadow-input: 0 3px 6px -2px rgb(29 29 31 / 0.02), 0 1px 1px rgb(29 29 31 / 0.04);
+  --ease-brand: cubic-bezier(0.23, 1, 0.32, 1);
+  --nav-bg: rgb(255 255 255 / 0.8);
+  --overlay: rgb(0 0 0 / 0.7);
+
+  /* --- Alias semánticos ------------------------------------------------------------------- */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink-2);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink-2);
+  --primary: var(--brand);
+  --primary-foreground: var(--on-brand);
+  --secondary: var(--neutral-20);
+  --secondary-foreground: var(--ink-2);
+  --accent: var(--neutral-20);
+  --accent-foreground: var(--ink-2);
+  --muted-bg: var(--neutral-20);
+  --muted-foreground: var(--muted-fg);
+  --destructive: var(--danger);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--brand);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-ink: var(--ink-2);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--brand-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--brand-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted-bg);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--muted);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-input-bg: var(--neutral-10);
+  --color-row-hover: var(--neutral-30);
+  --color-ring: var(--ring);
+  --color-nav: var(--nav-bg);
+
+  --color-paid: var(--paid-bg);
+  --color-paid-foreground: var(--paid-fg);
+  --color-paid-icon: var(--paid-icon);
+  --color-overdue: var(--overdue-bg);
+  --color-overdue-foreground: var(--overdue-fg);
+  --color-partial: var(--partial-bg);
+  --color-partial-foreground: var(--partial-fg);
+  --color-pending: var(--pending-bg);
+  --color-pending-foreground: var(--pending-fg);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter-tight), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 16px);
+
+  --shadow-ring: var(--shadow-ring);
+  --shadow-button: var(--shadow-button);
+  --shadow-input: var(--shadow-input);
+
+  --ease-brand: var(--ease-brand);
+  --container-page: 70rem;
+}
