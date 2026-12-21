@@ -4,12 +4,16 @@ import helmet from 'helmet';
 import { v5 as uuidv5, validate as isUuid } from 'uuid';
 import {
   CATALOG_VERSION,
+  CreateNarrationBodySchema,
   CreateReminderBodySchema,
+  CreateVoicePhraseBodySchema,
   ListInvoicesQuerySchema,
   PostChatBodySchema,
   type Health,
+  type Narration,
   type Reminder,
 } from '@cartera/contracts';
+import { NarrationError, type Narrate, type SpeakPhrase } from '../agent/narration.js';
 import type { RunTurn } from '../agent/turn.js';
 import type { Env } from '../config/env.js';
 import type { Clock } from '../context.js';
@@ -26,6 +30,8 @@ export interface AppDeps {
   readonly repo: PortfolioRepository;
   readonly outbox: ReminderOutbox;
   readonly runTurn: RunTurn;
+  readonly narrate: Narrate;
+  readonly speakPhrase: SpeakPhrase;
   /** Una línea JSON por evento. Se inyecta para silenciarlo o inspeccionarlo en pruebas. */
   readonly log?: (entry: Record<string, unknown>) => void;
 }
@@ -56,19 +62,22 @@ export function createApp(deps: AppDeps): Express {
 
   // Por instancia: da las cabeceras de límite y protege en local. El freno real en producción
   // es el tope de gasto de la llave y la concurrencia reservada.
-  const chatLimiter = rateLimit({
-    windowMs: 60_000,
-    limit: env.RATE_LIMIT_PER_MINUTE,
-    standardHeaders: 'draft-8',
-    legacyHeaders: true,
-    handler: () => {
-      throw new HttpError(
-        429,
-        'rate-limit-exceeded',
-        'Demasiadas solicitudes. Intenta de nuevo en un minuto.',
-      );
-    },
-  });
+  const createLimiter = () =>
+    rateLimit({
+      windowMs: 60_000,
+      limit: env.RATE_LIMIT_PER_MINUTE,
+      standardHeaders: 'draft-8',
+      legacyHeaders: true,
+      handler: () => {
+        throw new HttpError(
+          429,
+          'rate-limit-exceeded',
+          'Demasiadas solicitudes. Intenta de nuevo en un minuto.',
+        );
+      },
+    });
+  const chatLimiter = createLimiter();
+  const narrationLimiter = createLimiter();
 
   const v1 = express.Router();
 
@@ -80,6 +89,7 @@ export function createApp(deps: AppDeps): Express {
       commit: env.GIT_COMMIT,
       catalog_version: CATALOG_VERSION,
       llm_mode: env.LLM_PROVIDER === 'scripted' ? 'scripted' : 'model',
+      voice_mode: env.TTS_PROVIDER === 'browser' ? 'browser' : 'provider',
     };
     res.json(body);
   });
@@ -176,7 +186,63 @@ export function createApp(deps: AppDeps): Express {
     }),
   );
 
-  v1.all(['/health', '/portfolio/summary', '/invoices', '/chat', '/reminders'], methodNotAllowed);
+  /**
+   * Explicación en voz de lo que muestran unos bloques. El cliente manda de dónde salió cada
+   * bloque, no sus datos: el servidor vuelve a consultar y redacta. No pasa por ningún modelo,
+   * así que no cuesta tokens, y devuelve texto: la voz la pone el navegador.
+   */
+  v1.post(
+    '/narrations',
+    narrationLimiter,
+    withBody(CreateNarrationBodySchema, async (body, _req, res) => {
+      const ctx = contextOf(res);
+      let narration: Narration;
+      try {
+        narration = await deps.narrate(ctx, body);
+      } catch (error) {
+        if (error instanceof NarrationError) throw badParams(error.message);
+        throw error;
+      }
+      log({
+        event: 'narration',
+        request_id: ctx.request_id,
+        mode: narration.mode,
+        voice: narration.voice,
+        blocks: body.blocks.length,
+        segments: narration.segments.length,
+        spoken_chars: narration.segments.reduce((sum, item) => sum + item.spoken.length, 0),
+      });
+      res.setHeader('cache-control', 'no-store');
+      res.json(narration);
+    }),
+  );
+
+  /**
+   * Frases fijas de la llamada (saludo, "no te escuché"). El cliente manda solo cuál; el texto
+   * está en el contrato. No existe una ruta que sintetice texto libre: sería un sintetizador
+   * abierto pagado con la llave del proveedor.
+   */
+  v1.post(
+    '/voice/phrases',
+    narrationLimiter,
+    withBody(CreateVoicePhraseBodySchema, async (body, _req, res) => {
+      res.setHeader('cache-control', 'no-store');
+      res.json(await deps.speakPhrase(contextOf(res), body.phrase));
+    }),
+  );
+
+  v1.all(
+    [
+      '/health',
+      '/portfolio/summary',
+      '/invoices',
+      '/chat',
+      '/reminders',
+      '/narrations',
+      '/voice/phrases',
+    ],
+    methodNotAllowed,
+  );
 
   app.use('/api/v1', v1);
   app.use(notFound);

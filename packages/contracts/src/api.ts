@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { VoiceModeSchema } from './common.js';
 import { SurfaceSchema } from './surface.js';
 
 /** Entrada de rutas, con mensajes en español, y partes del stream del agente. */
@@ -51,6 +52,8 @@ export const HealthSchema = z.object({
   commit: z.string(),
   catalog_version: z.string(),
   llm_mode: z.enum(['model', 'scripted']),
+  /** Opcional al leer: un API anterior a la voz de proveedor no lo manda. */
+  voice_mode: VoiceModeSchema.default('browser'),
 });
 export type Health = z.infer<typeof HealthSchema>;
 

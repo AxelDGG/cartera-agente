@@ -114,7 +114,12 @@ export function createRunTurn(deps: RunTurnDeps): RunTurn {
     }
 
     emit({ type: 'status', status: { step: 'rendering', label: 'Armando la respuesta' } });
-    const { surface, dropped } = hydrateSurface(planned.spec, planned.store, `s_${ctx.request_id}`);
+    const { surface, dropped } = hydrateSurface(
+      planned.spec,
+      planned.store,
+      `s_${ctx.request_id}`,
+      ctx.today,
+    );
 
     emit({ type: 'surface', surface });
     emit({

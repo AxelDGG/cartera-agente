@@ -1,5 +1,6 @@
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createModelPlanner } from './agent/model-planner.js';
+import { createNarrate, createSpeakPhrase } from './agent/narration.js';
 import type { TurnPlanner } from './agent/planner.js';
 import { createRunTurn } from './agent/run-turn.js';
 import { createScriptedPlanner } from './agent/scripted-planner.js';
@@ -7,6 +8,11 @@ import { loadEnv, type Env } from './config/env.js';
 import { systemClock } from './context.js';
 import { createMemoryPortfolioRepository } from './data/portfolio-repository.js';
 import { createSimulatedOutbox } from './data/reminder-outbox.js';
+import {
+  createElevenLabsSynthesizer,
+  withSpeechCache,
+  type SpeechSynthesizer,
+} from './data/speech-synthesizer.js';
 import { createApp } from './http/app.js';
 import { createToolRegistry, type ToolRegistry } from './tools/registry.js';
 
@@ -35,6 +41,20 @@ function createPlanners(
   };
 }
 
+/** Voz de proveedor, si está configurada. Sin ella habla el navegador de cada persona. */
+function createSpeech(env: Env): SpeechSynthesizer | undefined {
+  if (env.TTS_PROVIDER !== 'elevenlabs' || !env.ELEVENLABS_API_KEY || !env.ELEVENLABS_VOICE_ID) {
+    return undefined;
+  }
+  return withSpeechCache(
+    createElevenLabsSynthesizer({
+      apiKey: env.ELEVENLABS_API_KEY,
+      voiceId: env.ELEVENLABS_VOICE_ID,
+      model: env.ELEVENLABS_MODEL,
+    }),
+  );
+}
+
 const repo = createMemoryPortfolioRepository();
 const tools = createToolRegistry();
 const runTurn = createRunTurn({
@@ -45,12 +65,16 @@ const runTurn = createRunTurn({
   log,
 });
 
+const voice = { speech: createSpeech(env), maxSpeechChars: env.TTS_MAX_CHARS, log };
+
 const app = createApp({
   env,
   clock: systemClock,
   repo,
   outbox: createSimulatedOutbox(log),
   runTurn,
+  narrate: createNarrate({ repo, tools, ...voice }),
+  speakPhrase: createSpeakPhrase(voice),
   log,
 });
 
@@ -60,5 +84,6 @@ app.listen(env.PORT, () => {
     port: env.PORT,
     llm_provider: env.LLM_PROVIDER,
     llm_model: env.LLM_MODEL,
+    tts_provider: env.TTS_PROVIDER,
   });
 });

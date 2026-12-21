@@ -12,6 +12,7 @@ import {
   type Surface,
   type SurfaceSpec,
 } from '@cartera/contracts';
+import { monthName } from '../domain/spoken.js';
 import { formatMoney, formatPercent, formatValue, type ValueFormat } from './format.js';
 import type { StoredResult, TurnStore } from './turn-store.js';
 
@@ -183,23 +184,6 @@ function invoiceTableTitle(args: Record<string, unknown>): string {
   }
 }
 
-const MONTH_NAMES = [
-  'enero',
-  'febrero',
-  'marzo',
-  'abril',
-  'mayo',
-  'junio',
-  'julio',
-  'agosto',
-  'septiembre',
-  'octubre',
-  'noviembre',
-  'diciembre',
-] as const;
-
-const monthName = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? month;
-
 function hydrateBlock(spec: BlockSpec, store: TurnStore): Block {
   switch (spec.type) {
     case 'text':
@@ -289,6 +273,7 @@ export function hydrateSurface(
   spec: SurfaceSpec,
   store: TurnStore,
   surfaceId: string,
+  asOf: string,
 ): HydrationResult {
   const blocks: Block[] = [];
   const dropped: DroppedBlock[] = [];
@@ -310,6 +295,7 @@ export function hydrateSurface(
         hasLooseDigits(spec.title) || findPlaceholders(spec.title).length > 0
           ? FALLBACK_TITLE
           : spec.title,
+      as_of: asOf,
       blocks,
     },
     dropped,

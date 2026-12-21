@@ -17,6 +17,13 @@ export const IdSchema = z.int().positive();
 /** Mes de calendario `YYYY-MM`. */
 export const YearMonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
+/**
+ * Quién pone la voz de una explicación. `provider`: el servidor manda el audio ya sintetizado.
+ * `browser`: el servidor manda solo el texto y habla el navegador de la persona.
+ */
+export const VoiceModeSchema = z.enum(['browser', 'provider']);
+export type VoiceMode = z.infer<typeof VoiceModeSchema>;
+
 /** Forma única de error del API: texto en español y código en kebab-case. */
 export const ApiErrorSchema = z.object({
   error: z.string(),

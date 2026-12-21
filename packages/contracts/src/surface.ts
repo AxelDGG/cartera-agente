@@ -7,7 +7,7 @@ import {
   ReminderDraftSchema,
   type DataKind,
 } from './views.js';
-import { MoneySchema } from './common.js';
+import { IsoDateSchema, MoneySchema } from './common.js';
 
 /**
  * Dos contratos para la interfaz generada:
@@ -168,6 +168,11 @@ export const SurfaceSchema = z.object({
   surface_id: z.string(),
   catalog_version: z.string(),
   title: z.string(),
+  /**
+   * Día de los datos, en hora de México. Lo pone el servidor. Es opcional solo para leer
+   * superficies de un API anterior durante un despliegue.
+   */
+  as_of: IsoDateSchema.optional(),
   blocks: z.array(BlockSchema),
 });
 export type Surface = z.infer<typeof SurfaceSchema>;

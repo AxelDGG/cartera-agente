@@ -1,4 +1,5 @@
 import type { Surface, TurnPart } from '@cartera/contracts';
+import { createNarrate, createSpeakPhrase } from '../agent/narration.js';
 import { createRunTurn, type RunTurnDeps } from '../agent/run-turn.js';
 import { createScriptedPlanner } from '../agent/scripted-planner.js';
 import type { TurnEvent, TurnInput } from '../agent/turn.js';
@@ -6,6 +7,7 @@ import { loadEnv } from '../config/env.js';
 import { createRequestContext, type RequestContext } from '../context.js';
 import { createMemoryPortfolioRepository } from '../data/portfolio-repository.js';
 import { createSimulatedOutbox } from '../data/reminder-outbox.js';
+import type { SpeechSynthesizer } from '../data/speech-synthesizer.js';
 import { createApp } from '../http/app.js';
 import { createToolRegistry } from '../tools/registry.js';
 
@@ -34,6 +36,7 @@ export function buildRunTurn(overrides: Partial<RunTurnDeps> = {}) {
 export function buildApp(
   env: Record<string, string> = {},
   log: (entry: Record<string, unknown>) => void = () => {},
+  speech?: SpeechSynthesizer,
 ) {
   const { repo, runTurn } = buildRunTurn();
   return createApp({
@@ -42,6 +45,8 @@ export function buildApp(
     repo,
     outbox: createSimulatedOutbox(log),
     runTurn,
+    narrate: createNarrate({ repo, tools: createToolRegistry(), speech, log }),
+    speakPhrase: createSpeakPhrase({ speech, log }),
     log,
   });
 }

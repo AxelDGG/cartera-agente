@@ -20,6 +20,19 @@ Parameters:
   LlmModel:
     Type: String
     Default: claude-opus-5-5
+  TtsProvider:
+    Type: String
+    Default: browser
+    AllowedValues: [browser, elevenlabs]
+    Description: Quién pone la voz. Con "browser" el API manda texto y habla el navegador.
+  ElevenLabsKeyParam:
+    Type: String
+    Default: cartera/elevenlabs-api-key
+    Description: Parámetro SecureString de SSM con la llave de ElevenLabs, SIN diagonal inicial. Solo se lee si TtsProvider es elevenlabs.
+  ElevenLabsVoiceId:
+    Type: String
+    Default: ''
+    Description: Id de la voz de ElevenLabs. Obligatorio si TtsProvider es elevenlabs.
   ReservedConcurrency:
     Type: Number
     Default: -1
@@ -69,10 +82,15 @@ Resources:
           ALLOWED_ORIGINS: !Ref AllowedOrigins
           GIT_COMMIT: !Ref GitCommit
           ANTHROPIC_API_KEY_PARAM: !Sub /${AnthropicKeyParam}
+          TTS_PROVIDER: !Ref TtsProvider
+          ELEVENLABS_VOICE_ID: !Ref ElevenLabsVoiceId
+          ELEVENLABS_API_KEY_PARAM: !Sub /${ElevenLabsKeyParam}
       Policies:
         # Solo lectura de ese parámetro. La llave nunca está en la plantilla ni en el repositorio.
         - SSMParameterReadPolicy:
             ParameterName: !Ref AnthropicKeyParam
+        - SSMParameterReadPolicy:
+            ParameterName: !Ref ElevenLabsKeyParam
       FunctionUrlConfig:
         AuthType: NONE
         InvokeMode: RESPONSE_STREAM

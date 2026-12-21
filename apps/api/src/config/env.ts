@@ -14,6 +14,13 @@ const EnvSchema = z.object({
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(20),
   TURN_TIMEOUT_MS: z.coerce.number().int().min(1000).default(45_000),
   GIT_COMMIT: z.string().default('dev'),
+  /** `browser`: el servidor manda texto y habla el navegador. `elevenlabs`: manda el audio. */
+  TTS_PROVIDER: z.enum(['browser', 'elevenlabs']).default('browser'),
+  ELEVENLABS_API_KEY: z.string().min(1).optional(),
+  ELEVENLABS_VOICE_ID: z.string().min(1).optional(),
+  ELEVENLABS_MODEL: z.string().min(1).default('eleven_flash_v2_5'),
+  /** Tope de caracteres sintetizados por petición: la voz de proveedor se cobra por carácter. */
+  TTS_MAX_CHARS: z.coerce.number().int().min(50).default(700),
 });
 
 export type Env = Omit<z.infer<typeof EnvSchema>, 'ALLOWED_ORIGINS'> & {
@@ -31,6 +38,14 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   }
   if (parsed.data.LLM_PROVIDER === 'anthropic' && !parsed.data.ANTHROPIC_API_KEY) {
     throw new Error('Configuración inválida: LLM_PROVIDER=anthropic requiere ANTHROPIC_API_KEY.');
+  }
+  if (
+    parsed.data.TTS_PROVIDER === 'elevenlabs' &&
+    !(parsed.data.ELEVENLABS_API_KEY && parsed.data.ELEVENLABS_VOICE_ID)
+  ) {
+    throw new Error(
+      'Configuración inválida: TTS_PROVIDER=elevenlabs requiere ELEVENLABS_API_KEY y ELEVENLABS_VOICE_ID.',
+    );
   }
   return {
     ...parsed.data,
