@@ -1,0 +1,210 @@
+import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import helmet from 'helmet';
+import { v5 as uuidv5, validate as isUuid } from 'uuid';
+import {
+  CATALOG_VERSION,
+  CreateReminderBodySchema,
+  ListInvoicesQuerySchema,
+  PostChatBodySchema,
+  type Health,
+  type Reminder,
+} from '@cartera/contracts';
+import type { RunTurn } from '../agent/turn.js';
+import type { Env } from '../config/env.js';
+import type { Clock } from '../context.js';
+import type { PortfolioRepository } from '../data/portfolio-repository.js';
+import type { ReminderOutbox } from '../data/reminder-outbox.js';
+import { buildReminderDraft } from '../domain/reminder.js';
+import { pipeTurn } from './chat-stream.js';
+import { HttpError, badParams, toHttpError } from './errors.js';
+import { contextOf, originGuard, requestContext, withBody, withQuery } from './middleware.js';
+
+export interface AppDeps {
+  readonly env: Env;
+  readonly clock: Clock;
+  readonly repo: PortfolioRepository;
+  readonly outbox: ReminderOutbox;
+  readonly runTurn: RunTurn;
+  /** Una línea JSON por evento. Se inyecta para silenciarlo o inspeccionarlo en pruebas. */
+  readonly log?: (entry: Record<string, unknown>) => void;
+}
+
+const SERVICE_NAME = 'cartera-api';
+const SERVICE_VERSION = '0.1.0';
+
+/** Espacio de nombres fijo para derivar el id del recordatorio de su llave de idempotencia. */
+const REMINDER_NAMESPACE = '6f1d1c0e-6d0b-4b7e-9f0a-2c1d5b7a9e31';
+
+/**
+ * Raíz de composición del servicio. Recibe sus dependencias, así las pruebas arman la app
+ * sin red, sin puerto y con reloj fijo.
+ */
+export function createApp(deps: AppDeps): Express {
+  const { env } = deps;
+  const log = deps.log ?? ((entry) => console.log(JSON.stringify(entry)));
+
+  const app = express();
+  app.disable('x-powered-by');
+  // Un salto de proxy delante (reescritura del cliente o URL de la función).
+  app.set('trust proxy', 1);
+
+  app.use(helmet());
+  app.use(requestContext(deps.clock));
+  app.use(originGuard(env.ALLOWED_ORIGINS));
+  app.use(express.json({ limit: '16kb' }));
+
+  // Por instancia: da las cabeceras de límite y protege en local. El freno real en producción
+  // es el tope de gasto de la llave y la concurrencia reservada.
+  const chatLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: env.RATE_LIMIT_PER_MINUTE,
+    standardHeaders: 'draft-8',
+    legacyHeaders: true,
+    handler: () => {
+      throw new HttpError(
+        429,
+        'rate-limit-exceeded',
+        'Demasiadas solicitudes. Intenta de nuevo en un minuto.',
+      );
+    },
+  });
+
+  const v1 = express.Router();
+
+  v1.get('/health', (_req, res) => {
+    const body: Health = {
+      status: 'ok',
+      service: SERVICE_NAME,
+      version: SERVICE_VERSION,
+      commit: env.GIT_COMMIT,
+      catalog_version: CATALOG_VERSION,
+      llm_mode: env.LLM_PROVIDER === 'scripted' ? 'scripted' : 'model',
+    };
+    res.json(body);
+  });
+
+  v1.get('/portfolio/summary', async (_req, res) => {
+    res.json(await deps.repo.getSummary(contextOf(res)));
+  });
+
+  // Misma función de dominio que la herramienta `list_invoices` del agente.
+  v1.get(
+    '/invoices',
+    withQuery(ListInvoicesQuerySchema, async (query, _req, res) => {
+      const list = await deps.repo.listInvoices(
+        contextOf(res),
+        {
+          status: query.status,
+          due_within_days: query.due_within_days,
+          customer_id: query.customer_id,
+        },
+        { limit: query.limit, cursor: query.cursor },
+      );
+      if ('invalidCursor' in list) throw badParams('El cursor no es válido.');
+      res.json(list);
+    }),
+  );
+
+  v1.post(
+    '/chat',
+    chatLimiter,
+    withBody(PostChatBodySchema, async (body, _req, res) => {
+      const ctx = contextOf(res);
+      const startedAt = Date.now();
+
+      // Si la persona cierra la pestaña, se cancela el turno: no se sigue pagando al modelo.
+      const abort = new AbortController();
+      res.on('close', () => {
+        if (!res.writableEnded) abort.abort();
+      });
+
+      await pipeTurn(res, (emit) =>
+        deps.runTurn(ctx, { message: body.message, history: body.history }, emit, abort.signal),
+      );
+
+      log({
+        event: 'turn',
+        request_id: ctx.request_id,
+        message_chars: body.message.length,
+        history_items: body.history.length,
+        duration_ms: Date.now() - startedAt,
+        aborted: abort.signal.aborted,
+      });
+    }),
+  );
+
+  /**
+   * Acción aprobada por la persona. El cliente manda solo identificadores: el servidor relee
+   * las facturas y arma el mensaje con la misma función que armó el borrador. Así ni el modelo
+   * ni el navegador pueden colar texto o montos en algo "aprobado".
+   *
+   * Sin base de datos, la idempotencia es determinista: el id se deriva de la llave, de modo
+   * que un reintento que caiga en otra instancia devuelve el mismo recordatorio.
+   */
+  v1.post(
+    '/reminders',
+    withBody(CreateReminderBodySchema, async (body, req, res) => {
+      const ctx = contextOf(res);
+      const key = req.get('idempotency-key');
+      if (!key || !isUuid(key)) {
+        throw badParams('Falta la cabecera Idempotency-Key con un UUID.');
+      }
+
+      const customer = await deps.repo.getCustomer(ctx, body.customer_id);
+      if (!customer) throw badParams('El cliente no existe.');
+
+      const wanted = [...new Set(body.invoice_ids)];
+      const invoices = await deps.repo.getOpenInvoices(ctx, body.customer_id, wanted);
+      if (invoices.length !== wanted.length) {
+        throw badParams('Alguna factura no existe, no es de ese cliente o ya no tiene saldo.');
+      }
+
+      const reminder: Reminder = {
+        ...buildReminderDraft({
+          customer,
+          invoices,
+          template_id: body.template_id,
+          today: ctx.today,
+        }),
+        reminder_id: uuidv5(key, REMINDER_NAMESPACE),
+        status: 'simulated',
+        created_at: ctx.now.toISOString(),
+      };
+      await deps.outbox.record(ctx, reminder);
+      res.status(201).json(reminder);
+    }),
+  );
+
+  v1.all(['/health', '/portfolio/summary', '/invoices', '/chat', '/reminders'], methodNotAllowed);
+
+  app.use('/api/v1', v1);
+  app.use(notFound);
+  app.use(errorHandler(log));
+
+  return app;
+}
+
+const methodNotAllowed: RequestHandler = () => {
+  throw new HttpError(405, 'method-not-allowed', 'Método no permitido para esta ruta.');
+};
+
+const notFound: RequestHandler = () => {
+  throw new HttpError(404, 'not-found', 'La ruta no existe.');
+};
+
+function errorHandler(log: (entry: Record<string, unknown>) => void): ErrorRequestHandler {
+  return (error, _req, res, next) => {
+    // Con el stream ya iniciado no se puede responder JSON: Express cierra la conexión.
+    if (res.headersSent) return next(error);
+    const httpError = toHttpError(error);
+    if (httpError.status >= 500) {
+      log({
+        event: 'error',
+        request_id: contextOf(res)?.request_id ?? null,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+    res.status(httpError.status).json(httpError.toBody());
+  };
+}
