@@ -5,7 +5,8 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(8787),
   /** `scripted` responde con el guion determinista y no necesita llave. */
   LLM_PROVIDER: z.enum(['anthropic', 'scripted']).default('scripted'),
-  LLM_MODEL: z.string().min(1).default('claude-opus-5-5'),
+  /** Sonnet: responde una pregunta en unos cinco segundos a la mitad del costo de Opus. */
+  LLM_MODEL: z.string().min(1).default('claude-sonnet-5-5'),
   /** Esfuerzo de razonamiento. Bajo por defecto: armar una pantalla no pide más. */
   LLM_EFFORT: z.enum(['low', 'medium', 'high']).default('low'),
   ANTHROPIC_API_KEY: z.string().min(1).optional(),

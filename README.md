@@ -143,9 +143,8 @@ contrato, porque sobrevive a despliegues. Lo guardado nunca vuelve al servidor c
 `RequestContext` (`company_id` ya es el primer parámetro de herramientas y repositorio). Postgres
 entra como otro adaptador de `PortfolioRepository`, que ya es asíncrono. El envío real entra por
 `ReminderOutbox`. La explicación en voz hoy sale de plantillas: que la redacte un modelo pide antes
-extender la regla de dígitos a cantidades dichas con palabras ("dos millones", "la mitad"). La
-llamada es por turnos y se interrumpe con un botón; interrumpir hablando pide un proveedor que
-cancele el eco. Trazas del modelo y conciliación no están.
+extender la regla de dígitos a cantidades dichas con palabras ("dos millones", "la mitad"). Trazas del
+modelo y conciliación no están.
 
 ## El modelo, con números
 
@@ -157,7 +156,9 @@ Medido el 21 de diciembre de 2026 con esfuerzo de razonamiento bajo, sobre los c
 | Claude Sonnet 5.5 | 8 a 11 s         | 8,800 a 17,400    | 2 a 4 centavos             |
 | Claude Haiku 5.5  | 4 a 12 s         | 12,600 a 13,600   | menos de 1 centavo         |
 
-Los tres respondieron los cuatro flujos sin bloques descartados. El modelo se elige con `LLM_MODEL`.
+Los tres respondieron los cuatro flujos sin bloques descartados. El modelo se elige con `LLM_MODEL`;
+por defecto es Sonnet, que en el API publicado responde una pregunta en unos cinco segundos a la
+mitad del costo de Opus.
 
 ## Seguridad y límites
 

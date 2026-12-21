@@ -19,7 +19,7 @@ Parameters:
     AllowedValues: [anthropic, scripted]
   LlmModel:
     Type: String
-    Default: claude-opus-5-5
+    Default: claude-sonnet-5-5
   TtsProvider:
     Type: String
     Default: browser
