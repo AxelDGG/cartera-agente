@@ -1,0 +1,36 @@
+{
+  "name": "@cartera/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Esquemas Zod y tipos compartidos entre el cliente y el API. Única fuente de verdad.",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10",
+    "eslint": "^10",
+    "typescript": "^5",
+    "typescript-eslint": "^8",
+    "vitest": "^5"
+  }
+}
