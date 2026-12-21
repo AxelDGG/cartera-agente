@@ -44,6 +44,13 @@ ${blocks}
 Métricas del bloque kpi
 ${metrics}
 
+Qué mostrar según el dato (es lo que la persona espera ver; apártate solo si la pregunta pide otra cosa)
+- debtor_ranking: uno o dos kpi (top_debtor, top_share o top_overdue), la gráfica bar_chart y la tabla debtor_table. Un ranking sin su gráfica se lee peor.
+- invoice_list: invoice_table. Si la pregunta es de vencimientos o de cobrar, con row_action prepare-reminder.
+- aging: aging_chart.
+- collections_trend: line_chart; si la pregunta compara contra otro mes, añade un text con el cambio usando su marcador.
+- portfolio_summary: los kpi que respondan la pregunta.
+
 Disposición: tú solo eliges los bloques y su orden. El cliente acomoda los kpi seguidos en una fila y las gráficas seguidas lado a lado, así que agrupa los kpi juntos al inicio.
 
 Estilo de los textos y del título: español de México, de tú, frases cortas y directas, sin adornos ni signos de exclamación. El título es corto y sin cifras.
