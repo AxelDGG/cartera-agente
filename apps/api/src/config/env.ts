@@ -19,6 +19,10 @@ const EnvSchema = z.object({
   ELEVENLABS_API_KEY: z.string().min(1).optional(),
   ELEVENLABS_VOICE_ID: z.string().min(1).optional(),
   ELEVENLABS_MODEL: z.string().min(1).default('eleven_flash_v2_5'),
+  /** Agente de voz de ElevenLabs para la llamada en tiempo real. Sin él, la llamada es por turnos. */
+  ELEVENLABS_AGENT_ID: z.string().min(1).optional(),
+  /** Secreto con el que el agente de voz se identifica al usar este servidor como su modelo. */
+  VOICE_AGENT_SECRET: z.string().min(16).optional(),
   /** Tope de caracteres sintetizados por petición: la voz de proveedor se cobra por carácter. */
   TTS_MAX_CHARS: z.coerce.number().int().min(50).default(700),
 });
@@ -29,7 +33,10 @@ export type Env = Omit<z.infer<typeof EnvSchema>, 'ALLOWED_ORIGINS'> & {
 
 /** Valida el entorno al arrancar: un valor inválido detiene el servicio, no una petición. */
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
-  const parsed = EnvSchema.safeParse(source);
+  // Un valor vacío es "no configurado": así llegan los parámetros opcionales de la plantilla de
+  // despliegue que no se llenaron.
+  const present = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''));
+  const parsed = EnvSchema.safeParse(present);
   if (!parsed.success) {
     const detail = parsed.error.issues
       .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
