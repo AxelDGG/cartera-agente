@@ -1,0 +1,83 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  API de Cartera en AWS Lambda. El mismo servidor Express que corre en local se ejecuta con el
+  Lambda Web Adapter detrás de una Function URL en modo de respuesta en streaming (SSE).
+
+Parameters:
+  AnthropicKeyParam:
+    Type: String
+    Default: cartera/anthropic-api-key
+    Description: Nombre del parámetro SecureString de SSM con la llave del modelo, SIN diagonal inicial.
+  AllowedOrigins:
+    Type: String
+    Default: http://localhost:3000
+    Description: Orígenes de navegador autorizados a hacer POST, separados por coma (el dominio del cliente).
+  LlmProvider:
+    Type: String
+    Default: anthropic
+    AllowedValues: [anthropic, scripted]
+  LlmModel:
+    Type: String
+    Default: claude-opus-5-5
+  ReservedConcurrency:
+    Type: Number
+    Default: -1
+    Description: >
+      Tope de ejecuciones simultáneas, como freno de costo. -1 no reserva nada: es obligatorio
+      mientras el límite de concurrencia de la cuenta sea de 100 o menos.
+  GitCommit:
+    Type: String
+    Default: dev
+
+Conditions:
+  HasReservedConcurrency: !Not [!Equals [!Ref ReservedConcurrency, -1]]
+
+Resources:
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-api
+      RetentionInDays: 14
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: API de Cartera (Express 5 con SSE)
+      CodeUri: ../apps/api/.lambda/
+      Handler: run.sh
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      MemorySize: 512
+      # El turno del agente se corta a los 45 s; la función, a los 60.
+      Timeout: 60
+      ReservedConcurrentExecutions:
+        !If [HasReservedConcurrency, !Ref ReservedConcurrency, !Ref 'AWS::NoValue']
+      Layers:
+        - !Sub arn:aws:lambda:${AWS::Region}:753240598075:layer:LambdaAdapterLayerArm64:30
+      LoggingConfig:
+        LogGroup: !Ref ApiLogGroup
+      Environment:
+        Variables:
+          AWS_LAMBDA_EXEC_WRAPPER: /opt/bootstrap
+          AWS_LWA_INVOKE_MODE: response_stream
+          AWS_LWA_READINESS_CHECK_PATH: /api/v1/health
+          PORT: '8787'
+          NODE_ENV: production
+          LLM_PROVIDER: !Ref LlmProvider
+          LLM_MODEL: !Ref LlmModel
+          ALLOWED_ORIGINS: !Ref AllowedOrigins
+          GIT_COMMIT: !Ref GitCommit
+          ANTHROPIC_API_KEY_PARAM: !Sub /${AnthropicKeyParam}
+      Policies:
+        # Solo lectura de ese parámetro. La llave nunca está en la plantilla ni en el repositorio.
+        - SSMParameterReadPolicy:
+            ParameterName: !Ref AnthropicKeyParam
+      FunctionUrlConfig:
+        AuthType: NONE
+        InvokeMode: RESPONSE_STREAM
+
+Outputs:
+  ApiUrl:
+    Description: URL del API. Va como API_ORIGIN en el cliente, sin diagonal final.
+    Value: !GetAtt ApiFunctionUrl.FunctionUrl
